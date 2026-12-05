@@ -272,7 +272,7 @@ async function handleAddAttendance(event) {
     .from('lessons')
     .insert([{ 
         student_id: student.id,
-        lesson_date: new Date(dateInput).toISOString(),
+        lesson_date: dateInput,
         status: isPresent
     }]);
 
@@ -386,13 +386,13 @@ async function fetchMonthlyAttendance(studentId, startOfMonth, endOfMonth) {
             .from('lessons')
             .select('lesson_date, status')
             .eq('student_id', studentId)
-            .gte('lesson_date', startOfMonth) // Poprawione z 'date' na 'lesson_date'
+            .gte('lesson_date', startOfMonth)
             .lte('lesson_date', endOfMonth);
 
         if (error) throw error;
         
-        console.log("Monthly attendance:", attendance);
-            markAttendanceOnCalendar(attendance);
+        currentMonthlyAttendance = attendance || []; // Save to local state
+        markAttendanceOnCalendar(currentMonthlyAttendance);
     } catch (error) {
         console.error("Error fetching attendance:", error.message);
     }

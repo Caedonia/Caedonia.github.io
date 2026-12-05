@@ -3,8 +3,13 @@ export class CactusCalendar {
     this.container = containerElement;
     this.selectedDate = options.selectedDate ? new Date(options.selectedDate) : null;
     this.todayHighlight = options.todayHighlight ? new Date(options.todayHighlight) : new Date();
-    this.currentDate = new Date(this.selectedDate || this.todayHighlight);
+    
+    // Anchor currentDate to the 1st of the month to prevent 31st-day month-skipping bugs
+    const initial = this.selectedDate || this.todayHighlight;
+    this.currentDate = new Date(initial.getFullYear(), initial.getMonth(), 1);
+
     this.onSelectDate = options.onSelectDate || (() => {});
+    this.onMonthChange = options.onMonthChange || (() => {}); // Added missing callback!
 
     this.monthNames = [
       "January", "February", "March", "April", "May", "June",
@@ -23,8 +28,10 @@ export class CactusCalendar {
   }
 
   changeMonth(offset) {
+    this.currentDate.setDate(1); // Safe against Jan 31 -> Mar 3 rollover
     this.currentDate.setMonth(this.currentDate.getMonth() + offset);
     this.render();
+    this.onMonthChange(new Date(this.currentDate)); // Notify teacher_panel.js!
   }
 
   render() {
@@ -54,11 +61,11 @@ export class CactusCalendar {
 
     this.container.innerHTML = `
       <div class="calendar-header">
-        <button id="prev-month" class="nav-btn">
+        <button type="button" id="prev-month" class="nav-btn">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
         <h2 class="month-title">${this.monthNames[month]} ${year}</h2>
-        <button id="next-month" class="nav-btn">
+        <button type="button" id="next-month" class="nav-btn">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
@@ -70,29 +77,17 @@ export class CactusCalendar {
           const isSelected = this.isSameDay(d.date, this.selectedDate);
           const isToday = this.isSameDay(d.date, this.todayHighlight);
           
-          // Add 'calendar-day' to your base classes
           let classes = "date-cell calendar-day ";
-          
-          if (!d.isCurrentMonth) {
-            classes += "inactive ";
-          } else {
-            classes += "day-btn ";
-          }
+          classes += !d.isCurrentMonth ? "inactive " : "day-btn ";
+          if (isSelected) classes += "selected ";
+          if (isToday) classes += "today ";
 
-          if (isSelected) {
-            classes += "selected ";
-          } else if (isToday) {
-            classes += "today ";
-          }
-
-          // Format the date to YYYY-MM-DD for the data-date attribute
           const y = d.date.getFullYear();
           const m = String(d.date.getMonth() + 1).padStart(2, '0');
           const dayStr = String(d.date.getDate()).padStart(2, '0');
           const formattedDate = `${y}-${m}-${dayStr}`;
 
-          // Inject the data-date attribute into the button
-          return `<button data-index="${idx}" data-date="${formattedDate}" class="${classes}" ${!d.isCurrentMonth ? 'disabled' : ''}>${d.day}</button>`;
+          return `<button type="button" data-index="${idx}" data-date="${formattedDate}" class="${classes.trim()}" ${!d.isCurrentMonth ? 'disabled' : ''}>${d.day}</button>`;
         }).join('')}
       </div>
     `;
@@ -107,10 +102,16 @@ export class CactusCalendar {
     const dayButtons = this.container.querySelectorAll('.day-btn');
     dayButtons.forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const idx = e.target.getAttribute('data-index');
+        const clickedBtn = e.currentTarget;
+        const idx = clickedBtn.getAttribute('data-index');
         const selected = daysData[idx].date;
         this.selectedDate = selected;
-        this.render(); 
+
+        // Toggle .selected in-place instead of calling this.render()!
+        // This keeps status-present and status-absent intact on all day cells.
+        dayButtons.forEach(b => b.classList.remove('selected'));
+        clickedBtn.classList.add('selected');
+
         this.onSelectDate(selected);
       });
     });
