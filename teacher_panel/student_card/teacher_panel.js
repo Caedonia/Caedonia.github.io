@@ -386,13 +386,13 @@ async function fetchMonthlyAttendance(studentId, startOfMonth, endOfMonth) {
             .from('lessons')
             .select('lesson_date, status')
             .eq('student_id', studentId)
-            .gte('lesson_date', startOfMonth)
+            .gte('lesson_date', startOfMonth) // Poprawione z 'date' na 'lesson_date'
             .lte('lesson_date', endOfMonth);
 
         if (error) throw error;
         
-        currentMonthlyAttendance = attendance || []; // Save to local state
-        markAttendanceOnCalendar(currentMonthlyAttendance);
+        console.log("Monthly attendance:", attendance);
+            markAttendanceOnCalendar(attendance);
     } catch (error) {
         console.error("Error fetching attendance:", error.message);
     }
